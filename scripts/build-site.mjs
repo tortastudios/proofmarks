@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { agentSkills, schema } from './agent-skills.mjs';
 
 const site = new URL('../site/', import.meta.url).pathname;
 const out = path.join(site, 'dist');
@@ -190,6 +191,24 @@ await cp(path.join(site, 'assets'), path.join(out, 'assets'), { recursive: true 
 // The setup skill, for agents that can't install skills: the hero's prompt points here, and it can't drift from the
 // skill because it is the skill.
 await cp(new URL('../skills/proofmarks/SKILL.md', import.meta.url).pathname, path.join(out, 'setup.md'));
+// Both skills, where the AgentSkills CLI and agents such as Hermes look for the skills a site publishes.
+const wellKnown = path.join(out, '.well-known', 'agent-skills');
+const skills = await agentSkills(new URL('../skills/', import.meta.url).pathname);
+for (const { name, text } of skills) {
+  await mkdir(path.join(wellKnown, name), { recursive: true });
+  await writeFile(path.join(wellKnown, name, 'SKILL.md'), text);
+}
+await writeFile(
+  path.join(wellKnown, 'index.json'),
+  JSON.stringify(
+    {
+      $schema: schema,
+      skills: skills.map(({ name, type, description, url, digest }) => ({ name, type, description, url, digest })),
+    },
+    null,
+    2,
+  ) + '\n',
+);
 // The install scripts, so their commands stay short: curl -fsSL https://proofmarks.dev/install.sh | sh. They are the
 // repo's own, and each still downloads the latest release from GitHub.
 for (const script of ['install.sh', 'install.ps1'])
