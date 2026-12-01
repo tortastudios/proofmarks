@@ -93,6 +93,7 @@
     "dist",
     "rules/rules.v3.json",
     "rules/calibration/jev-jev-1.14.0.json",
+    "skills",
     "README.md",
     "SECURITY.md",
     "TELEMETRY.md",
@@ -114,6 +115,9 @@
   "pi": {
     "extensions": [
       "./dist/pi/extension.js"
+    ],
+    "skills": [
+      "./skills"
     ]
   }
 }
