@@ -39,8 +39,9 @@ If it says the site didn't answer, read `.proofmarks/site.log`: the site may be 
 ## 5. Check it end to end
 
 1. Run `proofmarks doctor`. For every line marked ✗, follow its "Next:" step, then run it again. Lines marked – are warnings: Proofmarks works without them.
-2. Run `proofmarks review <one document's source path>`. It should report marks from Jev, such as "Reviewed content/post.md: 4 marks". Zero marks on very plain writing is possible; try a second document before deciding something's wrong.
-3. Open the page in the person's browser by running `open <address>` on macOS, `xdg-open <address>` on Linux or `start <address>` on Windows. The address is the one `proofmarks dev` printed, plus a document's path, plus `?proof=1`. Don't just print it.
+2. Before the first review, make sure the person allows it: a review sends the page's text off their machine, through Torta's relay to Jev. The setup prompt on proofmarks.dev says so ("I allow Proofmarks to send my pages' text off my machine to a hosted decision model for judging"). If they gave that permission, go ahead. If not, ask once, in plain words, before any review.
+3. Run `proofmarks review <one document's source path>`. It should report marks from Jev, such as "Reviewed content/post.md: 4 marks". Zero marks on very plain writing is possible; try a second document before deciding something's wrong. If your host's approval check blocks it, that's expected. Don't retry it another way or work around the check. Tell the person which page's text would go where, and let them approve it.
+4. Open the page in the person's browser by running `open <address>` on macOS, `xdg-open <address>` on Linux or `start <address>` on Windows. The address is the one `proofmarks dev` printed, plus a document's path, plus `?proof=1`. Don't just print it.
 
 ## 6. Tell the person
 
@@ -59,6 +60,7 @@ Then ask once, in these words, with the link to everything usage counts send (ht
 
 - Never ask for or store a Jev key. None is needed, and `TYPESAFE_API_KEY` is only for people who want their own.
 - Never turn usage counts on yourself. Only the person's yes does that, and `init --yes` never answers it.
+- Never work around an approval or safety check, yours or the host's. Explain what it would allow, and let the person decide.
 - Don't commit, push or deploy anything. Proofmarks is for development; it never belongs in production.
 - Leave processes the person started alone. Stop only what you started, and only if they ask.
 
