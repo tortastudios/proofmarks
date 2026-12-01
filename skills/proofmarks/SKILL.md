@@ -20,9 +20,8 @@ Don't call setup done until `proofmarks doctor` passes and a review returns real
 - **A Node site (a `package.json`, and Node 22 or later):** add it as a development dependency with the project's package manager: `npm install --save-dev @tortastudios/proofmarks` (or `pnpm add -D`, `yarn add -D`, `bun add -d`). Run its commands as `npx proofmarks …`.
 - **Anything else (Python, static, Ruby, no Node):** install the standalone program, which needs no Node. Run its commands as `proofmarks …`.
   - macOS or Linux with Homebrew: `brew install tortastudios/tap/proofmarks`
-  - macOS or Linux without it: `curl -fsSL https://github.com/tortastudios/proofmarks/releases/latest/download/install.sh | sh`
-  - Windows (PowerShell): `irm https://github.com/tortastudios/proofmarks/releases/latest/download/install.ps1 | iex`
-  - With uv or pipx: `uv tool install proofmarks` or `pipx install proofmarks`
+  - With uv or pipx, on any system: `uv tool install proofmarks` or `pipx install proofmarks`
+  - With none of these: don't download and run an installer script yourself. Ask the person to run the one-line installer for their system from https://github.com/tortastudios/proofmarks/blob/main/docs/install.md#without-node, then continue.
 
 ## 3. Configure
 
