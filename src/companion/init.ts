@@ -83,6 +83,63 @@ export async function installPi(
       'pi: an older Proofmarks MCP entry would keep requests from arriving. Remove it with: pi mcp remove proofmarks',
     );
 }
+/** The lines of a TOML table, `[name]` up to the next table header, or undefined when the text has no such table. */
+function tomlTable(text: string, name: string) {
+  const lines = text.split('\n');
+  const start = lines.findIndex(line => line.trim() === `[${name}]`);
+  if (start < 0) return undefined;
+  const end = lines.findIndex((line, i) => i > start && line.trim().startsWith('['));
+  return lines.slice(start + 1, end < 0 ? undefined : end).join('\n');
+}
+/**
+ * Whether the person's Codex config trusts this project. Codex looks up the folder it treats as the project, the git
+ * repository's root when there is one, and a trusted folder above it doesn't count.
+ */
+async function codexTrusts(config: string, root: string) {
+  let gitRoot: string | undefined;
+  for (let folder = root; !gitRoot; folder = path.dirname(folder)) {
+    if (await exists(path.join(folder, '.git'))) gitRoot = folder;
+    if (path.dirname(folder) === folder) break;
+  }
+  const project = gitRoot ?? root;
+  return [...config.matchAll(/^\[projects\."((?:[^"\\]|\\.)*)"\]\n((?:(?!\[).*\n?)*)/gm)].some(
+    ([, folder, body]) => /^trust_level\s*=\s*"trusted"/m.test(body!) && folder!.replace(/[\\/]$/, '') === project,
+  );
+}
+/**
+ * Codex reads a project's own .codex/config.toml once it trusts the folder, so init connects Proofmarks there: only
+ * this project gets it, and the person's global config is left alone. Codex starts the server in the session's folder
+ * and the server finds proofmarks.config.json from there, so the npm entry names no path and can be committed.
+ */
+export async function connectCodex(root: string, home: string, print: (message: string) => void, command?: string) {
+  const file = path.join(root, '.codex', 'config.toml');
+  const current = await readFile(file, 'utf8').catch(() => '');
+  const entry = tomlTable(current, 'mcp_servers.proofmarks');
+  if (entry === undefined) {
+    const args = command ? ['mcp'] : ['--no-install', 'proofmarks', 'mcp'];
+    const table =
+      `[mcp_servers.proofmarks]\ncommand = ${JSON.stringify(command ?? 'npx')}\n` +
+      `args = [${args.map(arg => JSON.stringify(arg)).join(', ')}]\n`;
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, current ? current.replace(/\n*$/, '\n\n') + table : table);
+    print('codex: connected Proofmarks for this project, in .codex/config.toml.');
+  } else if (/proofmarks/.test(entry) && /"mcp"/.test(entry))
+    print('codex: Proofmarks already connected in .codex/config.toml; unchanged.');
+  else
+    print(
+      "codex: .codex/config.toml already has a proofmarks entry that doesn't start Proofmarks, so init left it alone.",
+    );
+  const global = await readFile(path.join(home, '.codex', 'config.toml'), 'utf8').catch(() => '');
+  // Before 0.1.4, init registered Proofmarks in the global config with this project's path.
+  if (tomlTable(global, 'mcp_servers.proofmarks')?.includes(root))
+    print(
+      'codex: an earlier init also registered Proofmarks in your global Codex config for this project. Remove it with: codex mcp remove proofmarks',
+    );
+  if (!(await codexTrusts(global, root)))
+    print(
+      "codex: Codex reads this project's settings once it trusts this folder. It asks the first time you open Codex here.",
+    );
+}
 /** Whether the agent has the Proofmarks plugin installed and on: Claude Code lists its server, Codex its config entry. */
 async function fromPlugin(
   command: string,
@@ -358,6 +415,12 @@ export async function init(options: InitOptions) {
     if (!installed) continue;
     if (agent.command === 'pi') {
       await installPi(root, home, run, print, standalone ? (standaloneVersion ?? 'latest') : undefined);
+      continue;
+    }
+    if (agent.command === 'codex') {
+      if (await fromPlugin('codex', home, root, run))
+        print("codex: Proofmarks comes from its plugin, so there's nothing to register.");
+      else await connectCodex(root, home, print, standalone ? standaloneCommand() : undefined);
       continue;
     }
     const args = [
