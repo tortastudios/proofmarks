@@ -18,7 +18,7 @@ npx skills add tortastudios/proofmarks
 
 ## With an agent you're working with
 
-`init` registers Proofmarks' MCP server with Claude Code and Codex, and installs the Proofmarks extension for pi. A session that has it shows up in the menu. With the [Proofmarks plugin](install.md#as-a-plugin-for-claude-code-or-codex), the plugin connects Claude Code or Codex instead, and `init` leaves that agent alone.
+`init` registers Proofmarks' MCP server with Claude Code, connects Codex through the project's own `.codex/config.toml`, and installs the Proofmarks extension for pi. A session that has it shows up in the menu. Codex reads a project's settings only once it trusts the folder, which it asks about the first time you open Codex there. With the [Proofmarks plugin](install.md#as-a-plugin-for-claude-code-or-codex), the plugin connects Claude Code or Codex instead, and `init` leaves that agent alone.
 
 Ask the agent to "watch Proofmarks". In Claude Code, `/mcp__proofmarks__watch` does the same. The agent then works in a loop until you stop it:
 
@@ -34,6 +34,14 @@ To register the server by hand:
 
 ```sh
 claude mcp add proofmarks -- npx --no-install proofmarks mcp --project /absolute/path/to/your/project
+```
+
+For Codex, add this to the project's `.codex/config.toml`. It names no path, since Codex starts the server in the folder you're working in and Proofmarks finds its config from there:
+
+```toml
+[mcp_servers.proofmarks]
+command = "npx"
+args = ["--no-install", "proofmarks", "mcp"]
 ```
 
 With the standalone program, use `proofmarks` in place of `npx --no-install proofmarks`.

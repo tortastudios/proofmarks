@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile, readFile, realpath, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { init, installPi, scriptAddress } from './init';
 async function fixture() {
@@ -76,8 +76,14 @@ test('init confirms writes, detects content and registers all agents idempotentl
     const first = await readFile(path.join(f.project, 'proofmarks.config.json'), 'utf8');
     await init(options);
     assert.equal(await readFile(path.join(f.project, 'proofmarks.config.json'), 'utf8'), first);
-    assert.equal(adds, 2);
+    assert.equal(adds, 1, 'only Claude Code registers through its CLI');
     assert.equal(installs, 1);
+    assert.equal(
+      await readFile(path.join(f.project, '.codex/config.toml'), 'utf8'),
+      '[mcp_servers.proofmarks]\ncommand = "npx"\nargs = ["--no-install", "proofmarks", "mcp"]\n',
+    );
+    assert.match(output.join('\n'), /codex: connected Proofmarks for this project, in \.codex\/config\.toml\./);
+    assert.match(output.join('\n'), /codex: Proofmarks already connected in \.codex\/config\.toml; unchanged\./);
     assert.equal(confirmations, 1);
     assert.match(output.join('\n'), /pi: installed the Proofmarks extension/);
     assert.match(output.join('\n'), /pi: Proofmarks extension already installed; unchanged\./);
@@ -121,7 +127,8 @@ test('init cancellation writes nothing; unsupported agent CLI prints exact fallb
         throw new Error('CLI absent');
       },
     });
-    assert.match(output.join('\n'), /'codex' 'mcp' 'add' 'proofmarks' '--' 'npx'/);
+    assert.match(output.join('\n'), /codex: connected Proofmarks for this project/);
+    assert.match(await readFile(path.join(f.project, '.codex/config.toml'), 'utf8'), /^\[mcp_servers\.proofmarks\]/);
     assert.equal(await readFile(path.join(f.home, '.codex/config.toml'), 'utf8'), '# fake agent config\n');
   } finally {
     await f.close();
@@ -237,7 +244,7 @@ test('init says why an agent is not connected: not on this PATH, or pi has not t
     };
     await init({ projectRoot: f.project, home: f.home, yes: true, print: line => output.push(line), run });
     const said = output.join('\n');
-    assert.match(said, /codex: not on this PATH, so not connected\. To connect it, run: 'codex' 'mcp' 'add'/);
+    assert.match(said, /codex: connected Proofmarks for this project, in \.codex\/config\.toml\./);
     assert.match(
       said,
       /pi: pi hasn't trusted this project yet, so the extension isn't installed\. To install it, run: pi install -l \.\/node_modules\/@tortastudios\/proofmarks --approve/,
@@ -356,7 +363,69 @@ test('init registers nothing for an agent whose Proofmarks plugin is on, and say
     // A plugin that's turned off doesn't count.
     await codexConfig(false);
     await init(options);
-    assert.deepEqual(adds, ['codex']);
+    assert.deepEqual(adds, []);
+    assert.match(await readFile(path.join(f.project, '.codex/config.toml'), 'utf8'), /\[mcp_servers\.proofmarks\]/);
+  } finally {
+    await f.close();
+  }
+});
+test("init connects Codex in the project's own config, keeps what's there, and says what's left to do", async () => {
+  const f = await fixture();
+  try {
+    const project = await realpath(f.project);
+    // Codex treats a git repository's root as the project; give this one its own, wherever the tests run.
+    await mkdir(path.join(project, '.git'));
+    await mkdir(path.join(f.home, '.codex'), { recursive: true });
+    await mkdir(path.join(f.project, '.codex'), { recursive: true });
+    await writeFile(path.join(f.project, '.codex/config.toml'), 'model = "o9"\n');
+    // An earlier init registered Proofmarks globally for this project, and Codex doesn't trust the folder yet.
+    await writeFile(
+      path.join(f.home, '.codex/config.toml'),
+      `[mcp_servers.proofmarks]\ncommand = "npx"\nargs = ["--no-install", "proofmarks", "mcp", "--project", ${JSON.stringify(project)}]\n`,
+    );
+    const output: string[] = [];
+    const quiet = async (command: string, args: string[]) => {
+      if (command === 'codex' && args[0] === '--version') return 'stub';
+      throw new Error('absent');
+    };
+    await init({ projectRoot: project, home: f.home, yes: true, print: line => output.push(line), run: quiet });
+    assert.equal(
+      await readFile(path.join(f.project, '.codex/config.toml'), 'utf8'),
+      'model = "o9"\n\n[mcp_servers.proofmarks]\ncommand = "npx"\nargs = ["--no-install", "proofmarks", "mcp"]\n',
+    );
+    let said = output.join('\n');
+    assert.match(
+      said,
+      /an earlier init also registered Proofmarks in your global Codex config for this project\. Remove it with: codex mcp remove proofmarks/,
+    );
+    assert.match(said, /Codex reads this project's settings once it trusts this folder/);
+    // Codex doesn't count a trusted folder above the project.
+    await writeFile(
+      path.join(f.home, '.codex/config.toml'),
+      `[projects.${JSON.stringify(path.dirname(project))}]\ntrust_level = "trusted"\n`,
+    );
+    output.length = 0;
+    await init({ projectRoot: project, home: f.home, yes: true, print: line => output.push(line), run: quiet });
+    assert.match(output.join('\n'), /Codex reads this project's settings once it trusts this folder/);
+    // Once Codex trusts the project itself, and the old global entry is gone, init has nothing more to say.
+    await writeFile(
+      path.join(f.home, '.codex/config.toml'),
+      `[projects.${JSON.stringify(project)}]\ntrust_level = "trusted"\n`,
+    );
+    output.length = 0;
+    await init({ projectRoot: project, home: f.home, yes: true, print: line => output.push(line), run: quiet });
+    said = output.join('\n');
+    assert.match(said, /codex: Proofmarks already connected in \.codex\/config\.toml; unchanged\./);
+    assert.doesNotMatch(said, /earlier init|trusts this folder/);
+    // An entry someone wrote by hand that doesn't start Proofmarks is left alone, and flagged.
+    await writeFile(path.join(f.project, '.codex/config.toml'), '[mcp_servers.proofmarks]\ncommand = "other"\n');
+    output.length = 0;
+    await init({ projectRoot: project, home: f.home, yes: true, print: line => output.push(line), run: quiet });
+    assert.match(output.join('\n'), /has a proofmarks entry that doesn't start Proofmarks/);
+    assert.equal(
+      await readFile(path.join(f.project, '.codex/config.toml'), 'utf8'),
+      '[mcp_servers.proofmarks]\ncommand = "other"\n',
+    );
   } finally {
     await f.close();
   }
