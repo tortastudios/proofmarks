@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.4]
+
+December 1, 2026.
+
+- `init` connects Codex through the project's own `.codex/config.toml` instead of your global Codex config, so only that project gets Proofmarks. Codex reads it once it trusts the project. If an earlier `init` registered Proofmarks globally for the project, `init` says how to remove that one.
+- pi's Proofmarks package brings the setup and self-driving skills, so pi needs no `npx skills add`.
+- The setup skill installs only through a package manager. It makes sure the person allows a review to send page text off their machine, and it never works around an approval check.
+
 ## [0.1.3]
 
 November 27, 2026.
