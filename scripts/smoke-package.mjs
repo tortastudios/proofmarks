@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, readFile, writeFile, cp, symlink, rm, access } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, writeFile, cp, symlink, rm, access } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
@@ -141,6 +141,13 @@ try {
   const packedPaths = new Set(packed.files.map(file => file.path));
   for (const file of JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).pi.extensions)
     assert.ok(packedPaths.has(file.replace(/^\.\//, '')), `Missing pi extension ${file}`);
+  // pi loads the skills from the package's own skills folder, so the package carries every one of them.
+  for (const folder of JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).pi.skills)
+    for (const skill of await readdir(path.join(root, folder)))
+      assert.ok(
+        packedPaths.has(path.posix.join(folder.replace(/^\.\//, ''), skill, 'SKILL.md')),
+        `Missing skill ${skill}`,
+      );
   for (const entry of Object.values(JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).exports)) {
     for (const target of typeof entry === 'string' ? [entry] : Object.values(entry))
       assert.ok(packedPaths.has(target.replace(/^\.\//, '')), `Missing export ${target}`);

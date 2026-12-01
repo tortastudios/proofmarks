@@ -16,6 +16,8 @@ To teach any agent the loop, install the skill:
 npx skills add tortastudios/proofmarks
 ```
 
+pi doesn't need this, since its Proofmarks package brings the skill (see [pi](#pi)).
+
 ## With an agent you're working with
 
 `init` registers Proofmarks' MCP server with Claude Code and Codex, and installs the Proofmarks extension for pi. A session that has it shows up in the menu. With the [Proofmarks plugin](install.md#as-a-plugin-for-claude-code-or-codex), the plugin connects Claude Code or Codex instead, and `init` leaves that agent alone.
@@ -63,6 +65,8 @@ pi install -l ./node_modules/@tortastudios/proofmarks
 ```
 
 With the standalone program, `init` installs the same version from npm instead, since pi always runs on Node: `pi install -l npm:@tortastudios/proofmarks@<version>`. After upgrading Proofmarks, run `init` again to match.
+
+The package brings both Proofmarks skills too, setup and self-driving, so pi needs no `npx skills add`. Like the extension, pi loads them once it trusts the project.
 
 Each pi session in the project then connects to Proofmarks itself:
 
