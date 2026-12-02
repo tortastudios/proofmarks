@@ -120,9 +120,17 @@ export async function connectCodex(root: string, home: string, print: (message: 
     const table =
       `[mcp_servers.proofmarks]\ncommand = ${JSON.stringify(command ?? 'npx')}\n` +
       `args = [${args.map(arg => JSON.stringify(arg)).join(', ')}]\n`;
-    await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, current ? current.replace(/\n*$/, '\n\n') + table : table);
-    print('codex: connected Proofmarks for this project, in .codex/config.toml.');
+    try {
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, current ? current.replace(/\n*$/, '\n\n') + table : table);
+      print('codex: connected Proofmarks for this project, in .codex/config.toml.');
+    } catch (error) {
+      // Codex's sandbox protects .codex, so init run by Codex itself can't write there. Its own file edits can.
+      const code = (error as NodeJS.ErrnoException).code ?? 'error';
+      print(
+        `codex: couldn't write .codex/config.toml (${code}), as happens inside Codex's sandbox. Add this to it, or run init again in your terminal:\n${table.trimEnd()}`,
+      );
+    }
   } else if (/proofmarks/.test(entry) && /"mcp"/.test(entry))
     print('codex: Proofmarks already connected in .codex/config.toml; unchanged.');
   else
