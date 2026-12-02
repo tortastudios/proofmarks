@@ -430,3 +430,27 @@ test("init connects Codex in the project's own config, keeps what's there, and s
     await f.close();
   }
 });
+test("init says what to add when it can't write the project's Codex config, and finishes the rest", async () => {
+  const f = await fixture();
+  try {
+    await mkdir(path.join(f.home, '.codex'), { recursive: true });
+    await mkdir(path.join(f.home, '.pi/agent'), { recursive: true });
+    // Inside Codex's sandbox .codex can't be written; a file where the folder should be fails the same way everywhere.
+    await writeFile(path.join(f.project, '.codex'), '');
+    const output: string[] = [];
+    const run = async (command: string, args: string[]) => {
+      if (command === 'codex' && args[0] === '--version') return 'stub';
+      throw new Error('absent');
+    };
+    await init({ projectRoot: f.project, home: f.home, yes: true, print: line => output.push(line), run });
+    const said = output.join('\n');
+    assert.match(
+      said,
+      /codex: couldn't write \.codex\/config\.toml \(\w+\), as happens inside Codex's sandbox\. Add this to it, or run init again in your terminal:\n\[mcp_servers\.proofmarks\]\ncommand = "npx"\nargs = \["--no-install", "proofmarks", "mcp"\]/,
+    );
+    assert.match(said, /^pi: /m, 'init goes on to the agents after Codex');
+    assert.ok(await readFile(path.join(f.project, 'proofmarks.config.json'), 'utf8'));
+  } finally {
+    await f.close();
+  }
+});
