@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.5]
+
+December 2, 2026.
+
+- `init` finishes inside Codex's sandbox, which doesn't let it write `.codex/config.toml`. It prints the entry to add, or says to run `init` again in a terminal, and goes on with the other agents and the rest of its output. In 0.1.4, it stopped there with an error.
+
 ## [0.1.4]
 
 December 1, 2026.
