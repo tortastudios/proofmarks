@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutMarginLabels, marginLabelLeft } from './label-layout';
+import { labelsFit, layoutMarginLabels, marginLabelLeft } from './label-layout';
 const label = (id: string, anchor: number, anchorLeft = 400) => ({
   id,
   anchor,
@@ -104,4 +104,13 @@ test('one label per line: same-line marks share the first label, which counts th
       ['done', true, null],
     ],
   );
+});
+test('labels need a margin at least as wide as their longest word', () => {
+  // An unstyled page at 1440px: text runs to 1432, so labels would start past the edge.
+  assert.equal(labelsFit(1440, marginLabelLeft(1432, false, 1440)), false);
+  // A 680px column centered at 1440 and at 1024 leaves room.
+  assert.equal(labelsFit(1440, marginLabelLeft(1060, false, 1440)), true);
+  assert.equal(labelsFit(1024, marginLabelLeft(852, false, 1024)), true);
+  // At 900 the same column leaves 86px, too narrow for "Promotional".
+  assert.equal(labelsFit(900, marginLabelLeft(790, false, 900)), false);
 });

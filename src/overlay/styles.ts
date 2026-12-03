@@ -589,6 +589,12 @@ export const proofmarksStyles = css`
     padding: 0 12px max(12px, env(safe-area-inset-bottom));
     -webkit-tap-highlight-color: transparent;
   }
+  .mobile-sheet[data-centered] {
+    left: 50%;
+    right: auto;
+    width: min(480px, calc(100% - 32px));
+    translate: -50% 0;
+  }
   .sheet-handle {
     display: block;
     margin: auto;
