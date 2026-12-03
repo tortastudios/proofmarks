@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.6]
+
+December 3, 2026.
+
+- A page whose text leaves no room in the margin gets the phone layout. It shows marks only, and a mark opens its proof in a sheet. Before, the labels landed past the window's right edge, and the page scrolled sideways. On a desktop window, the sheet sits centered at the bottom.
+
 ## [0.1.5]
 
 December 2, 2026.
