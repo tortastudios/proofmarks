@@ -1,3 +1,5 @@
+import type { LayoutMode } from './layout-mode';
+
 export const sheetReleaseCloses = (distance: number, velocity: number, height: number) =>
   distance > 10 && distance + velocity * 499 > height * 0.35;
 export function mobileSheet(o: {
@@ -9,7 +11,7 @@ export function mobileSheet(o: {
   card: HTMLElement;
   panel: HTMLElement;
   overview: () => void;
-  mobile: MediaQueryList;
+  mobile: LayoutMode;
   reduced: MediaQueryList;
   close: () => void;
   rect: (id: string) => DOMRect | undefined;

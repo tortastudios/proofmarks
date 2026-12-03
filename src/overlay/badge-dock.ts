@@ -1,4 +1,5 @@
 import { layoutWidth } from './viewport';
+import type { LayoutMode } from './layout-mode';
 /** Geometry and input for the disposable badge; never writes to the page. */
 export type Slot = 'top-left' | 'top-center' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right';
 type Point = { x: number; y: number };
@@ -65,7 +66,7 @@ export function badgeDock(o: {
   win: Window;
   panel: HTMLElement;
   pill: HTMLElement;
-  mobile: MediaQueryList;
+  mobile: LayoutMode;
   reduced: MediaQueryList;
   expanded: () => boolean;
   keyboard: () => boolean;

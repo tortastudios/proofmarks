@@ -8,7 +8,8 @@ import { layoutWidth } from './viewport';
 import { companionStatusText, ruleContent, settingsContent, settingsState as reviewSettings } from './settings';
 import { surfaceStyles } from './surface-styles';
 import { mergeLineRects } from './line-geometry';
-import { layoutLineLabels, lineLabelWidth, lineRows, marginLabelLeft } from './label-layout';
+import { labelsFit, layoutLineLabels, lineLabelWidth, lineRows, marginLabelLeft } from './label-layout';
+import { layoutMode } from './layout-mode';
 import { readerActionReason } from './action-reason';
 import { whyContent } from './judge-record';
 import { completionMoment, completionStatus } from './completion';
@@ -249,7 +250,7 @@ export function mountProofmarks({
   }
   let viewport = { width: layoutWidth(doc), height: win.innerHeight };
   let panelBounds: HitRect | undefined;
-  const mobile = win.matchMedia('(pointer: coarse), (max-width: 700px)');
+  const mobile = layoutMode(win);
   const finePointer = win.matchMedia('(hover: hover) and (pointer: fine)');
   /** The card's size for placing it. Mid-morph, that's the height it's growing or shrinking to, not the frame on screen. */
   const cacheCardSize = () => {
@@ -2626,6 +2627,10 @@ export function mountProofmarks({
       };
     }
     if (marginStyle.textContent !== marginCache.css) marginStyle.textContent = marginCache.css;
+    // Text that runs to the window's edge leaves no margin, so labels would land off screen: use the phone layout.
+    mobile.setNoMargin(!labelsFit(layoutWidth(doc), marginCache.left));
+    // There, the sheet sits centered at the bottom like a panel, rather than across the whole window.
+    sheet.element.toggleAttribute('data-centered', mobile.marginOnly);
     viewport = { width: layoutWidth(doc), height: win.innerHeight };
     panelBounds = expanded ? panel.getBoundingClientRect() : pill.getBoundingClientRect();
     const compact = mobile.matches,
@@ -3487,6 +3492,7 @@ export function mountProofmarks({
       win.removeEventListener('click', click);
       doc.fonts.removeEventListener('loadingdone', schedule);
       reduced.removeEventListener('change', preference);
+      mobile.dispose();
       doc.documentElement.removeEventListener('pointerleave', leave);
       win.removeEventListener('mouseout', windowLeave);
     },

@@ -62,6 +62,10 @@ export function layoutLineLabels(labels: readonly MarginLabel[], gap = 6): LineL
 }
 /** A shared label carries its +N, so it may use more of the rail than one label to stay on one line. */
 export const lineLabelWidth = (rail: number) => Math.max(0, Math.min(200, rail));
+/** The narrowest rail a label fits in: its longest word, "Promotional", is about 115px in the handwriting font. */
+export const minLabelRail = 120;
+/** Whether labels placed at `left` fit before the window's edge, with the same 16px inset the label width keeps. */
+export const labelsFit = (viewportWidth: number, left: number) => viewportWidth - left - 16 >= minLabelRail;
 
 /** Existing marginalia reserves the outer rail; otherwise use the prose gutter. */
 export const marginLabelLeft = (contentRight: number, hasMarginalia: boolean, viewportWidth: number) =>
