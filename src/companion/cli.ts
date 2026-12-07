@@ -39,7 +39,10 @@ const usage =
 const args = process.argv.slice(2);
 const option = (name: string) => {
   const index = args.indexOf(name);
-  return index < 0 ? undefined : args[index + 1];
+  const value = index < 0 ? undefined : args[index + 1];
+  // Grok Build fills in --project ${workspaceFolder} with the open folder, and passes it unfilled when no folder is
+  // open. Unfilled, it names no folder, so Proofmarks looks where it started instead.
+  return value && /^\$\{[^}]*\}$/.test(value) ? undefined : value;
 };
 function reviewSummary(
   file: string,
