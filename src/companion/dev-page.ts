@@ -172,7 +172,9 @@ export async function startSite(projectRoot: string, to: string, command: string
   await mkdir(path.dirname(siteFile(projectRoot)), { recursive: true, mode: 0o700 });
   const log = await open(path.join(projectRoot, '.proofmarks', 'site.log'), 'a', 0o600);
   try {
-    // The site never needs the person's Jev key.
+    // command is one of the fixed commands detectStack picks, such as npm run dev; nothing is put into it. The shell
+    // is for Windows, where npm is npm.cmd and Node starts a .cmd file only through one. The site never needs the
+    // person's Jev key.
     const child = spawn(command, {
       cwd: projectRoot,
       shell: true,

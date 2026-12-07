@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
+import { createInterface } from 'node:readline';
 import { createServer as createNetServer } from 'node:net';
 import { fixture } from '../server/fixture';
 import { devPage } from './dev-page';
@@ -175,5 +176,42 @@ test("a file that can't be read says so, and --help after a command prints the u
     assert.match((await cli('review', '--help')).stdout, /^Usage: proofmarks/);
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+test('an unfilled ${workspaceFolder} names no project, so the MCP server reports where it started', async () => {
+  const work = new URL('../../.test-work/', import.meta.url);
+  await mkdir(work, { recursive: true });
+  const home = await mkdtemp(new URL('workspace-', work).pathname);
+  // Grok Build starts the plugin's server in the person's home folder, with --project filled in, or left as written
+  // when no folder is open. Its setup tool must then name that folder, not a path ending in the placeholder.
+  const child = spawn(
+    process.execPath,
+    [new URL('./bin.mjs', import.meta.url).pathname, 'mcp', '--project', '${workspaceFolder}'],
+    { cwd: home, env: { PATH: process.env.PATH, HOME: home, PROOFMARKS_TELEMETRY: '0' } },
+  );
+  try {
+    const replies = createInterface({ input: child.stdout! });
+    const send = (message: object) => child.stdin!.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n');
+    const reply = (id: number) =>
+      new Promise<{ result: { content: { text: string }[] } }>(resolve =>
+        replies.on('line', line => {
+          const message = JSON.parse(line);
+          if (message.id === id) resolve(message);
+        }),
+      );
+    send({
+      id: 1,
+      method: 'initialize',
+      params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } },
+    });
+    await reply(1);
+    send({ method: 'notifications/initialized' });
+    send({ id: 2, method: 'tools/call', params: { name: 'proofmarks_setup', arguments: {} } });
+    const text = (await reply(2)).result.content.map(part => part.text).join('\n');
+    assert.ok(text.includes(`no proofmarks.config.json in ${home} or a folder above it`), text);
+    assert.doesNotMatch(text, /workspaceFolder/);
+  } finally {
+    child.kill();
+    await rm(home, { recursive: true, force: true });
   }
 });
