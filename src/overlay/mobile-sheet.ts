@@ -43,6 +43,7 @@ export function mobileSheet(o: {
   };
   let animation: Animation | undefined,
     finishClose: (() => void) | undefined,
+    afterClose: (() => void) | undefined,
     suppressClick = false;
   sheet.append(handle);
   const hideChrome = doc.createElement('style');
@@ -50,6 +51,8 @@ export function mobileSheet(o: {
   function open() {
     const from = finishClose ? win.getComputedStyle(sheet).transform : 'translateY(100%)';
     if (finishClose) {
+      // Opening again mid-close: the new review decides where focus goes.
+      afterClose = undefined;
       animation?.cancel();
       finishClose();
     }
@@ -129,15 +132,18 @@ export function mobileSheet(o: {
     review() {
       open();
       card.classList.add('sheet-card');
-      sheet.append(card);
+      // Stepping between proofs calls this again; moving the card would drop keyboard focus.
+      if (card.parentNode !== sheet) sheet.append(card);
       card.style.transform = '';
       card.style.left = '';
       card.style.top = '';
     },
     reveal,
-    close() {
+    /** `closed` runs once the sheet is gone and the page's controls are back, unless the sheet opens again first. */
+    close(closed?: () => void) {
       if (sheet.hidden) return;
       animation?.cancel();
+      afterClose = closed;
       const copy = card.cloneNode(true) as HTMLElement;
       copy.inert = true;
       copy.classList.remove('card');
@@ -154,6 +160,9 @@ export function mobileSheet(o: {
         hideChrome.textContent = '';
         delete o.host.dataset.sheetOpen;
         panel.hidden = false;
+        const done = afterClose;
+        afterClose = undefined;
+        done?.();
       };
       finishClose = finish;
       if (o.reduced.matches) {
@@ -167,6 +176,7 @@ export function mobileSheet(o: {
       animation.onfinish = finish;
     },
     destroy() {
+      afterClose = undefined;
       animation?.cancel();
       finishClose?.();
       win.removeEventListener('blur', blur);
