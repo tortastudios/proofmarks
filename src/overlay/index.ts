@@ -628,7 +628,10 @@ export function mountProofmarks({
       restoreUndo();
     };
     if (sheet.isOpen()) {
-      sheet.close();
+      const active = shadow.activeElement;
+      // Moving the card out of the sheet drops focus on the page, so keyboard users go back to what opened it.
+      const restore = keyboard || (!!active && sheet.element.contains(active) && active.matches(':focus-visible'));
+      sheet.close(restore ? returnSheetFocus : undefined);
       finish();
       return;
     }
@@ -691,6 +694,7 @@ export function mountProofmarks({
     }
     if (mobile.matches) {
       follow = false;
+      rememberSheetOpener();
       sheet.review();
     }
     if (!follow) {
@@ -2060,6 +2064,30 @@ export function mountProofmarks({
     pillUI.settle();
     syncSurface();
   }
+  /** Where a keyboard user lands when the review opens: the proof's heading, or the view's first button. */
+  function focusReviewStart() {
+    const candidates =
+      view === 'proof' ? [heading, completion.undo, cardLogo] : [deep.querySelector<HTMLElement>('button'), cardLogo];
+    for (const control of candidates) {
+      control?.focus({ preventScroll: true });
+      if (control && shadow.activeElement === control) return;
+    }
+  }
+  let sheetOpener: Element | undefined;
+  function rememberSheetOpener() {
+    if (sheet.isOpen()) return;
+    const focused = shadow.activeElement ?? doc.activeElement;
+    sheetOpener = focused && focused !== doc.body ? focused : undefined;
+  }
+  /** Back to what opened the sheet, or to the badge when that's gone. */
+  function returnSheetFocus() {
+    const opener = sheetOpener;
+    sheetOpener = undefined;
+    restoringBadgeFocus = true;
+    if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    if (!opener?.matches(':focus')) pillUI.focus();
+    restoringBadgeFocus = false;
+  }
   function setPanel(open: boolean, instant = false) {
     if (open && onReview && !findings.length && !reviewing) {
       runReview();
@@ -2075,6 +2103,7 @@ export function mountProofmarks({
     clearTimeout(graceTimer);
     if (mobile.matches) {
       if (open) {
+        rememberSheetOpener();
         entryMode = 'pill';
         if (!enabled) setEnabled(true);
         const f = completionStatus(findings).complete
@@ -2083,6 +2112,7 @@ export function mountProofmarks({
         sheet.review();
         selectProof(f);
         if (!findings.length) setView('overview');
+        if (keyboard) focusReviewStart();
       } else closeCard();
       return;
     }
@@ -2134,8 +2164,7 @@ export function mountProofmarks({
     header.inert = open;
     card.style.opacity = open ? '1' : '0';
     if (keyboard) {
-      if (open)
-        (view === 'proof' ? heading : deep.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
+      if (open) focusReviewStart();
       else {
         restoringBadgeFocus = true;
         pillUI.focus();
@@ -2234,6 +2263,14 @@ export function mountProofmarks({
       hoverSuppressed = false;
     }
   });
+  // A screen reader presses the badge with a click no pointer made (detail 0), so it moves focus like a key would.
+  pill.addEventListener(
+    'click',
+    event => {
+      if (!event.detail) keyboard = true;
+    },
+    true,
+  );
   pill.addEventListener('focusin', () => {
     clearTimeout(graceTimer);
     if (!restoringBadgeFocus && !expanded && (keyboard || shadow.activeElement?.matches(':focus-visible'))) {
